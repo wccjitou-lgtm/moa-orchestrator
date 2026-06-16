@@ -28,10 +28,21 @@ LLM-Agenten sind leistungsfähig, aber sichere Koordination ist schwierig. MoA m
 - Claude-Zugangsdaten für `moa.plan` oder `moa.run`
 - Codex Desktop oder ein MCP-Client mit stdio-Unterstützung
 
-### Installation
+Prüfen Sie zuerst die lokalen Tools:
 
 ```powershell
+node --version
+git --version
+cmd /c codex --version
+```
+
+### Klonen und installieren
+
+```powershell
+git clone https://github.com/wccjitou-lgtm/moa-orchestrator.git
+cd moa-orchestrator
 cmd /c npm install
+cmd /c npm test
 ```
 
 ### Claude konfigurieren
@@ -39,13 +50,15 @@ cmd /c npm install
 Secrets werden nur aus Umgebungsvariablen gelesen. Standard ist `ANTHROPIC_API_KEY`.
 
 ```powershell
-[Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", "<your-key>", "User")
+[Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", "YOUR_ANTHROPIC_KEY", "User")
 ```
+
+Starten Sie Codex Desktop nach dem Setzen von Benutzer-Umgebungsvariablen neu. Desktop-Anwendungen erben normalerweise keine Variablen aus bereits geöffneten Terminals.
 
 ### In Codex Desktop registrieren
 
 ```powershell
-cmd /c codex mcp add moa -- node "D:\path\to\moa-orchestrator\src\server.js"
+cmd /c codex mcp add moa -- node "C:\path\to\moa-orchestrator\src\server.js"
 ```
 
 Prüfen:
@@ -56,6 +69,22 @@ cmd /c npm test -- test/server.test.js
 ```
 
 Starten Sie Codex Desktop neu und rufen Sie `moa.health` auf.
+
+Erwartete Antwort:
+
+```json
+{
+  "ok": true,
+  "dependencies": {
+    "node": { "ok": true },
+    "git": { "ok": true },
+    "codex": { "ok": true }
+  },
+  "config": {
+    "claudeApiKeyPresent": true
+  }
+}
+```
 
 ### Minimaler Ablauf
 
@@ -93,6 +122,18 @@ Starten Sie Codex Desktop neu und rufen Sie `moa.health` auf.
    ```json
    { "repoRoot": "C:\\path\\to\\repo", "runId": "run-...", "confirm": true }
    ```
+
+## Codex Desktop Deployment-Checkliste
+
+1. Repository klonen und `cmd /c npm install` ausführen.
+2. `cmd /c npm test` ausführen; die Tests sollten vor der MCP-Registrierung bestehen.
+3. `cmd /c codex --version` ausführen; bei Fehlern zuerst Codex CLI installieren oder reparieren.
+4. `ANTHROPIC_API_KEY` setzen oder `MOA_CLAUDE_API_KEY_ENV` konfigurieren.
+5. Codex Desktop neu starten.
+6. MoA mit `cmd /c codex mcp add moa -- node "ABSOLUTE_PATH\src\server.js"` registrieren.
+7. Mit `cmd /c codex mcp get moa` prüfen.
+8. In Codex Desktop `moa.health` aufrufen.
+9. Wenn health grün ist, `moa.plan` mit einem kleinen Ziel testen.
 
 ## Funktionsweise
 

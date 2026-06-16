@@ -28,10 +28,21 @@
 - 使用 `moa.plan` 或 `moa.run` 时需要 Claude 凭据
 - Codex Desktop 或其他支持 stdio MCP server 的客户端
 
-### 安装
+先检查本机工具：
 
 ```powershell
+node --version
+git --version
+cmd /c codex --version
+```
+
+### 克隆并安装
+
+```powershell
+git clone https://github.com/wccjitou-lgtm/moa-orchestrator.git
+cd moa-orchestrator
 cmd /c npm install
+cmd /c npm test
 ```
 
 ### 配置 Claude
@@ -39,21 +50,25 @@ cmd /c npm install
 密钥只从环境变量读取，默认变量名是 `ANTHROPIC_API_KEY`。
 
 ```powershell
-[Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", "<your-key>", "User")
+[Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", "YOUR_ANTHROPIC_KEY", "User")
 ```
 
 如果使用 Anthropic 兼容中转：
 
 ```powershell
 [Environment]::SetEnvironmentVariable("MOA_CLAUDE_API_KEY_ENV", "ANTHROPIC_AUTH_TOKEN", "User")
-[Environment]::SetEnvironmentVariable("ANTHROPIC_AUTH_TOKEN", "<your-relay-token>", "User")
+[Environment]::SetEnvironmentVariable("ANTHROPIC_AUTH_TOKEN", "YOUR_RELAY_TOKEN", "User")
 [Environment]::SetEnvironmentVariable("ANTHROPIC_BASE_URL", "https://your-relay.example", "User")
 ```
 
+设置用户级环境变量后，请重启 Codex Desktop。桌面应用通常不会继承已经打开的终端环境变量。
+
 ### 注册到 Codex Desktop
 
+使用克隆仓库的绝对路径：
+
 ```powershell
-cmd /c codex mcp add moa -- node "D:\path\to\moa-orchestrator\src\server.js"
+cmd /c codex mcp add moa -- node "C:\path\to\moa-orchestrator\src\server.js"
 ```
 
 验证：
@@ -64,6 +79,22 @@ cmd /c npm test -- test/server.test.js
 ```
 
 重启 Codex Desktop 后调用 `moa.health`。
+
+期望返回大致如下：
+
+```json
+{
+  "ok": true,
+  "dependencies": {
+    "node": { "ok": true },
+    "git": { "ok": true },
+    "codex": { "ok": true }
+  },
+  "config": {
+    "claudeApiKeyPresent": true
+  }
+}
+```
 
 ### 最小流程
 
@@ -101,6 +132,20 @@ cmd /c npm test -- test/server.test.js
    ```json
    { "repoRoot": "C:\\path\\to\\repo", "runId": "run-...", "confirm": true }
    ```
+
+## Codex Desktop 部署检查清单
+
+新机器部署时按这个顺序走：
+
+1. `git clone` 本仓库，运行 `cmd /c npm install`。
+2. 运行 `cmd /c npm test`，测试通过后再注册 MCP server。
+3. 运行 `cmd /c codex --version`，失败就先安装或修复 Codex CLI。
+4. 设置 `ANTHROPIC_API_KEY`，或用 `MOA_CLAUDE_API_KEY_ENV` 配置中转凭据。
+5. 重启 Codex Desktop，让它读取新的环境变量。
+6. 使用 `cmd /c codex mcp add moa -- node "ABSOLUTE_PATH\src\server.js"` 注册。
+7. 运行 `cmd /c codex mcp get moa`，确认 enabled 且 transport 为 stdio。
+8. 在 Codex Desktop 中调用 `moa.health`。
+9. health 通过后，再用小目标测试 `moa.plan`。
 
 ## 工作原理
 

@@ -28,10 +28,21 @@ LLM agents are powerful, but coordinating them safely is hard. MoA turns multi-a
 - Claude credentials when using `moa.plan` or `moa.run`
 - Codex Desktop or another MCP client that can call stdio MCP servers
 
-### Install
+Check the local tools first:
 
 ```powershell
+node --version
+git --version
+cmd /c codex --version
+```
+
+### Clone And Install
+
+```powershell
+git clone https://github.com/wccjitou-lgtm/moa-orchestrator.git
+cd moa-orchestrator
 cmd /c npm install
+cmd /c npm test
 ```
 
 ### Configure Claude
@@ -39,21 +50,25 @@ cmd /c npm install
 MoA reads secrets only from environment variables. The default Claude key variable is `ANTHROPIC_API_KEY`.
 
 ```powershell
-[Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", "<your-key>", "User")
+[Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", "YOUR_ANTHROPIC_KEY", "User")
 ```
 
 For Anthropic-compatible relays:
 
 ```powershell
 [Environment]::SetEnvironmentVariable("MOA_CLAUDE_API_KEY_ENV", "ANTHROPIC_AUTH_TOKEN", "User")
-[Environment]::SetEnvironmentVariable("ANTHROPIC_AUTH_TOKEN", "<your-relay-token>", "User")
+[Environment]::SetEnvironmentVariable("ANTHROPIC_AUTH_TOKEN", "YOUR_RELAY_TOKEN", "User")
 [Environment]::SetEnvironmentVariable("ANTHROPIC_BASE_URL", "https://your-relay.example", "User")
 ```
 
+Restart Codex Desktop after setting user-level environment variables. Desktop apps usually do not inherit variables from an already-open terminal.
+
 ### Register With Codex Desktop
 
+Use the absolute path to the cloned repository:
+
 ```powershell
-cmd /c codex mcp add moa -- node "D:\path\to\moa-orchestrator\src\server.js"
+cmd /c codex mcp add moa -- node "C:\path\to\moa-orchestrator\src\server.js"
 ```
 
 Verify:
@@ -64,6 +79,22 @@ cmd /c npm test -- test/server.test.js
 ```
 
 Restart Codex Desktop, then call `moa.health`.
+
+Expected `moa.health` shape:
+
+```json
+{
+  "ok": true,
+  "dependencies": {
+    "node": { "ok": true },
+    "git": { "ok": true },
+    "codex": { "ok": true }
+  },
+  "config": {
+    "claudeApiKeyPresent": true
+  }
+}
+```
 
 ### Minimal Flow
 
@@ -104,6 +135,20 @@ Restart Codex Desktop, then call `moa.health`.
    ```json
    { "repoRoot": "C:\\path\\to\\repo", "runId": "run-...", "confirm": true }
    ```
+
+## Codex Desktop Deployment Checklist
+
+Use this checklist when setting MoA up on a new machine:
+
+1. `git clone` this repository and run `cmd /c npm install`.
+2. Run `cmd /c npm test`; all tests should pass before registering the MCP server.
+3. Run `cmd /c codex --version`; if this fails, install or repair the Codex CLI first.
+4. Set `ANTHROPIC_API_KEY` or configure `MOA_CLAUDE_API_KEY_ENV` for your relay.
+5. Restart Codex Desktop so it inherits the environment variables.
+6. Register MoA with `cmd /c codex mcp add moa -- node "ABSOLUTE_PATH\src\server.js"`.
+7. Run `cmd /c codex mcp get moa` and confirm it is enabled with stdio transport.
+8. In Codex Desktop, call `moa.health`.
+9. Only after health is green, try `moa.plan` with a small goal.
 
 ## How It Works
 
