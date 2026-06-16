@@ -1,0 +1,1222 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MoA Orchestrator - 本地多智能体编排器</title>
+    <meta
+      name="description"
+      content="MoA Orchestrator 是一个本地 MCP server，用 Claude 负责规划、Codex 负责隔离实现，并以补丁审阅作为落地边界。"
+    />
+    <style>
+      :root {
+        --bg: #f7f8f6;
+        --paper: #ffffff;
+        --paper-soft: #f0f6f5;
+        --ink: #0d1b2a;
+        --muted: #536271;
+        --line: #d9e2df;
+        --teal: #006d70;
+        --teal-dark: #00585a;
+        --teal-soft: #dcefed;
+        --amber: #c97814;
+        --amber-soft: #fff1dc;
+        --code: #eef3f2;
+        --shadow: 0 18px 55px rgba(13, 27, 42, 0.08);
+        --radius: 8px;
+        --max: 1180px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(247, 248, 246, 0.96)),
+          var(--bg);
+        color: var(--ink);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          "Noto Sans SC", "Microsoft YaHei", sans-serif;
+        line-height: 1.65;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .page-shell {
+        min-height: 100vh;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        border-bottom: 1px solid rgba(217, 226, 223, 0.86);
+        background: rgba(247, 248, 246, 0.9);
+        backdrop-filter: blur(14px);
+      }
+
+      .nav {
+        width: min(var(--max), calc(100% - 40px));
+        min-height: 76px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 28px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 780;
+        letter-spacing: 0;
+      }
+
+      .brand-mark {
+        width: 35px;
+        height: 35px;
+        display: grid;
+        place-items: center;
+        border: 2px solid var(--teal);
+        border-radius: 7px;
+        color: var(--teal);
+        font-size: 15px;
+        font-weight: 850;
+        transform: rotate(45deg);
+      }
+
+      .brand-mark span {
+        transform: rotate(-45deg);
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        color: #203040;
+      }
+
+      .nav-links a {
+        padding: 10px 12px;
+        border-bottom: 2px solid transparent;
+      }
+
+      .nav-links a:hover {
+        color: var(--teal-dark);
+        border-bottom-color: var(--teal);
+      }
+
+      .nav-action {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 15px;
+        border: 1px solid var(--teal);
+        border-radius: 7px;
+        background: var(--teal);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 720;
+        box-shadow: 0 12px 24px rgba(0, 109, 112, 0.18);
+      }
+
+      main {
+        overflow: hidden;
+      }
+
+      .section {
+        width: min(var(--max), calc(100% - 40px));
+        margin: 0 auto;
+        padding: 82px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .hero {
+        padding-top: 96px;
+        padding-bottom: 46px;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 0.92fr) minmax(560px, 1.08fr);
+        gap: 64px;
+        align-items: center;
+      }
+
+      .eyebrow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 30px;
+        color: var(--teal-dark);
+        font-size: 12px;
+        font-weight: 820;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        min-height: 27px;
+        padding: 4px 10px;
+        border: 1px solid rgba(0, 109, 112, 0.36);
+        border-radius: 999px;
+        background: rgba(220, 239, 237, 0.8);
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        max-width: 680px;
+        margin-bottom: 22px;
+        font-size: clamp(48px, 7vw, 88px);
+        line-height: 0.95;
+        letter-spacing: 0;
+      }
+
+      .hero-copy {
+        max-width: 590px;
+        color: #334354;
+        font-size: 20px;
+        line-height: 1.7;
+      }
+
+      .hero-detail {
+        max-width: 610px;
+        color: var(--muted);
+        font-size: 16px;
+      }
+
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-top: 34px;
+      }
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 50px;
+        padding: 0 20px;
+        border: 1px solid #b8c7c3;
+        border-radius: 7px;
+        background: var(--paper);
+        color: #132231;
+        font-weight: 760;
+      }
+
+      .button.primary {
+        border-color: var(--teal);
+        background: var(--teal);
+        color: #fff;
+      }
+
+      .button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 14px 28px rgba(13, 27, 42, 0.08);
+      }
+
+      .feature-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 22px;
+        margin-top: 48px;
+        padding-top: 28px;
+        border-top: 1px solid var(--line);
+      }
+
+      .feature-mini {
+        display: grid;
+        grid-template-columns: 30px 1fr;
+        gap: 12px;
+      }
+
+      .mini-icon {
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(0, 109, 112, 0.34);
+        border-radius: 6px;
+        color: var(--teal);
+        font-size: 13px;
+        font-weight: 820;
+      }
+
+      .feature-mini strong {
+        display: block;
+        margin-bottom: 2px;
+        font-size: 14px;
+      }
+
+      .feature-mini span {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .hero-command {
+        margin-top: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        min-height: 58px;
+        padding: 0 18px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: #fbfcfb;
+        color: #445360;
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        font-size: 14px;
+        overflow-x: auto;
+      }
+
+      .copy-note {
+        color: var(--teal-dark);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        font-weight: 760;
+        white-space: nowrap;
+      }
+
+      .diagram {
+        position: relative;
+        min-height: 600px;
+      }
+
+      .diagram::before {
+        content: "";
+        position: absolute;
+        inset: 14px 12px;
+        background:
+          linear-gradient(rgba(0, 109, 112, 0.045) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(0, 109, 112, 0.045) 1px, transparent 1px);
+        background-size: 34px 34px;
+        mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+        pointer-events: none;
+      }
+
+      .node {
+        position: absolute;
+        min-width: 176px;
+        padding: 20px;
+        border: 1px solid rgba(0, 109, 112, 0.56);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.93);
+        box-shadow: var(--shadow);
+      }
+
+      .node small {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--teal-dark);
+        font-size: 11px;
+        font-weight: 820;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+      }
+
+      .node strong {
+        display: block;
+        font-size: 17px;
+      }
+
+      .node p {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .node.user {
+        top: 0;
+        left: 300px;
+        width: 150px;
+        min-width: 150px;
+        text-align: center;
+      }
+
+      .node.desktop {
+        top: 158px;
+        left: 86px;
+      }
+
+      .node.server {
+        top: 140px;
+        left: 316px;
+        width: 220px;
+        background: var(--paper-soft);
+      }
+
+      .node.planner {
+        top: 88px;
+        right: 10px;
+        width: 208px;
+      }
+
+      .node.workers {
+        top: 292px;
+        right: 0;
+        width: 230px;
+        border-style: dashed;
+      }
+
+      .node.patch {
+        top: 422px;
+        left: 312px;
+        width: 220px;
+      }
+
+      .server-list {
+        margin: 14px 0 0;
+        padding: 0;
+        list-style: none;
+        color: #263746;
+        font-size: 13px;
+      }
+
+      .server-list li {
+        padding: 4px 0;
+        border-top: 1px solid rgba(0, 109, 112, 0.12);
+      }
+
+      .flow-line {
+        position: absolute;
+        height: 1px;
+        background: repeating-linear-gradient(
+          90deg,
+          rgba(0, 109, 112, 0.65),
+          rgba(0, 109, 112, 0.65) 8px,
+          transparent 8px,
+          transparent 14px
+        );
+      }
+
+      .flow-line.vertical {
+        width: 1px;
+        height: auto;
+        background: repeating-linear-gradient(
+          180deg,
+          rgba(0, 109, 112, 0.65),
+          rgba(0, 109, 112, 0.65) 8px,
+          transparent 8px,
+          transparent 14px
+        );
+      }
+
+      .line-user {
+        top: 112px;
+        left: 374px;
+        bottom: 430px;
+      }
+
+      .line-desktop-server {
+        top: 242px;
+        left: 262px;
+        width: 54px;
+      }
+
+      .line-server-planner {
+        top: 176px;
+        left: 536px;
+        width: 116px;
+      }
+
+      .line-server-workers {
+        top: 352px;
+        left: 536px;
+        width: 114px;
+      }
+
+      .line-server-patch {
+        top: 340px;
+        left: 426px;
+        bottom: 178px;
+      }
+
+      .line-patch-desktop {
+        top: 508px;
+        left: 174px;
+        width: 138px;
+      }
+
+      .section-grid {
+        display: grid;
+        grid-template-columns: 0.42fr 0.58fr;
+        gap: 88px;
+        align-items: start;
+      }
+
+      .section-label {
+        margin-bottom: 16px;
+        color: var(--teal-dark);
+        font-size: 12px;
+        font-weight: 850;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      h2 {
+        margin-bottom: 18px;
+        font-size: clamp(32px, 4vw, 48px);
+        line-height: 1.08;
+        letter-spacing: 0;
+      }
+
+      h3 {
+        margin-bottom: 8px;
+        font-size: 19px;
+        line-height: 1.3;
+      }
+
+      .lead {
+        color: #374858;
+        font-size: 18px;
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      .why-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 34px 46px;
+      }
+
+      .reason {
+        display: grid;
+        grid-template-columns: 40px 1fr;
+        gap: 16px;
+      }
+
+      .reason .mini-icon {
+        width: 40px;
+        height: 40px;
+        color: var(--amber);
+        border-color: rgba(201, 120, 20, 0.34);
+        background: var(--amber-soft);
+      }
+
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 24px;
+      }
+
+      .step {
+        position: relative;
+        min-height: 190px;
+        padding-top: 8px;
+      }
+
+      .step::after {
+        content: "";
+        position: absolute;
+        top: 32px;
+        left: 58px;
+        width: calc(100% - 58px);
+        height: 1px;
+        background: repeating-linear-gradient(
+          90deg,
+          rgba(0, 109, 112, 0.52),
+          rgba(0, 109, 112, 0.52) 7px,
+          transparent 7px,
+          transparent 13px
+        );
+      }
+
+      .step:last-child::after {
+        display: none;
+      }
+
+      .step-number {
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(0, 109, 112, 0.34);
+        border-radius: 50%;
+        background: var(--paper);
+        color: var(--teal-dark);
+        font-weight: 820;
+      }
+
+      .step strong {
+        display: block;
+        margin: 18px 0 6px;
+      }
+
+      .step p {
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .matrix {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px 34px;
+      }
+
+      .module {
+        min-height: 150px;
+        padding: 22px 0 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .module-tag {
+        display: inline-flex;
+        margin-bottom: 12px;
+        padding: 4px 8px;
+        border-radius: 5px;
+        background: var(--teal-soft);
+        color: var(--teal-dark);
+        font-size: 12px;
+        font-weight: 780;
+      }
+
+      .architecture-panel {
+        display: grid;
+        grid-template-columns: 0.9fr 1.25fr 0.88fr 0.72fr;
+        gap: 18px;
+        align-items: stretch;
+        margin-top: 34px;
+      }
+
+      .arch-col {
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: rgba(255, 255, 255, 0.74);
+      }
+
+      .arch-col h3 {
+        min-height: 42px;
+        margin-bottom: 14px;
+        font-size: 15px;
+      }
+
+      .arch-cell {
+        margin-top: 10px;
+        padding: 13px;
+        border: 1px solid #d7e0dd;
+        border-radius: 6px;
+        background: #fbfcfb;
+        color: #283848;
+        font-size: 13px;
+      }
+
+      .arch-core {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .arch-wide {
+        grid-column: 1 / -1;
+      }
+
+      .advantage-band {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 22px;
+      }
+
+      .advantage {
+        padding-top: 22px;
+        border-top: 2px solid var(--teal);
+      }
+
+      .advantage strong {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 18px;
+      }
+
+      .use-cases {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .case {
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: rgba(255, 255, 255, 0.74);
+      }
+
+      .contribute {
+        display: grid;
+        grid-template-columns: 0.38fr 0.62fr;
+        gap: 70px;
+        align-items: center;
+      }
+
+      .contribute-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .contribute-item {
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--paper);
+      }
+
+      .footer {
+        width: min(var(--max), calc(100% - 40px));
+        margin: 0 auto;
+        padding: 30px 0 42px;
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      @media (max-width: 1080px) {
+        .nav {
+          min-height: auto;
+          padding: 18px 0;
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .nav-links {
+          width: 100%;
+          overflow-x: auto;
+          padding-bottom: 4px;
+        }
+
+        .hero-grid,
+        .section-grid,
+        .contribute {
+          grid-template-columns: 1fr;
+          gap: 44px;
+        }
+
+        .diagram {
+          min-height: auto;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
+        }
+
+        .diagram::before,
+        .flow-line {
+          display: none;
+        }
+
+        .node,
+        .node.user,
+        .node.desktop,
+        .node.server,
+        .node.planner,
+        .node.workers,
+        .node.patch {
+          position: static;
+          width: auto;
+          min-width: 0;
+        }
+
+        .feature-strip,
+        .steps,
+        .matrix,
+        .architecture-panel,
+        .advantage-band {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 720px) {
+        .section {
+          width: min(100% - 28px, var(--max));
+          padding: 58px 0;
+        }
+
+        .hero {
+          padding-top: 58px;
+        }
+
+        .nav {
+          width: min(100% - 28px, var(--max));
+        }
+
+        .nav-action {
+          width: 100%;
+        }
+
+        .hero-grid {
+          gap: 32px;
+        }
+
+        .hero-copy {
+          font-size: 18px;
+        }
+
+        .feature-strip,
+        .why-grid,
+        .steps,
+        .matrix,
+        .architecture-panel,
+        .advantage-band,
+        .use-cases,
+        .contribute-list,
+        .diagram {
+          grid-template-columns: 1fr;
+        }
+
+        .step {
+          min-height: auto;
+        }
+
+        .step::after {
+          display: none;
+        }
+
+        .hero-command {
+          align-items: flex-start;
+          flex-direction: column;
+          padding: 14px;
+        }
+
+        .footer {
+          width: min(100% - 28px, var(--max));
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <nav class="nav" aria-label="主导航">
+          <a class="brand" href="#top" aria-label="MoA Orchestrator 首页">
+            <span class="brand-mark"><span>M</span></span>
+            <span>MoA Orchestrator</span>
+          </a>
+          <div class="nav-links" aria-label="页面章节">
+            <a href="#idea">思路</a>
+            <a href="#uses">用途</a>
+            <a href="#features">功能</a>
+            <a href="#architecture">框架</a>
+            <a href="#advantages">优势</a>
+            <a href="#contribute">参与</a>
+          </div>
+          <a class="nav-action" href="#contribute">加入开源共建</a>
+        </nav>
+      </header>
+
+      <main id="top">
+        <section class="section hero" aria-labelledby="hero-title">
+          <div class="hero-grid">
+            <div>
+              <div class="eyebrow">
+                <span class="pill">Open Source</span>
+                <span>Local MCP Server</span>
+              </div>
+              <h1 id="hero-title">MoA Orchestrator</h1>
+              <p class="hero-copy">
+                一个让 Codex Desktop 统一调度 Claude Planner 与 Codex Workers
+                的本地多智能体编排器。
+              </p>
+              <p class="hero-detail">
+                它把昂贵、擅长架构推理的 Claude 限定在规划阶段，把批量代码实现交给隔离
+                worktree 中的 Codex worker，所有结果以补丁形式返回，只有经过确认的
+                <code>moa.apply</code> 才能修改主工作区。
+              </p>
+              <div class="hero-actions">
+                <a class="button primary" href="#architecture">查看架构</a>
+                <a class="button" href="#contribute">参与贡献</a>
+              </div>
+              <div class="feature-strip" aria-label="核心特征">
+                <div class="feature-mini">
+                  <span class="mini-icon">L</span>
+                  <span><strong>Local First</strong><span>在你的机器上运行</span></span>
+                </div>
+                <div class="feature-mini">
+                  <span class="mini-icon">W</span>
+                  <span><strong>Isolated Workers</strong><span>临时 worktree 实现</span></span>
+                </div>
+                <div class="feature-mini">
+                  <span class="mini-icon">P</span>
+                  <span><strong>Patch Based</strong><span>先审阅，后落地</span></span>
+                </div>
+                <div class="feature-mini">
+                  <span class="mini-icon">M</span>
+                  <span><strong>MCP Native</strong><span>面向主控协议</span></span>
+                </div>
+              </div>
+              <div class="hero-command" aria-label="安装和启动提示">
+                <span>cmd /c npm install &nbsp;&nbsp;# then: node src/server.js</span>
+                <span class="copy-note">stdio MCP</span>
+              </div>
+            </div>
+
+            <div class="diagram" aria-label="MoA Orchestrator 高层原理图">
+              <div class="flow-line vertical line-user"></div>
+              <div class="flow-line line-desktop-server"></div>
+              <div class="flow-line line-server-planner"></div>
+              <div class="flow-line line-server-workers"></div>
+              <div class="flow-line vertical line-server-patch"></div>
+              <div class="flow-line line-patch-desktop"></div>
+
+              <div class="node user">
+                <small>User</small>
+                <strong>主控 / 你</strong>
+              </div>
+              <div class="node desktop">
+                <small>Client</small>
+                <strong>Codex Desktop</strong>
+                <p>通过 MCP 调用 moa 工具，审阅计划、轮询任务、确认 apply。</p>
+              </div>
+              <div class="node server">
+                <small>MCP Server</small>
+                <strong>moa</strong>
+                <ul class="server-list">
+                  <li>任务路由与预算守卫</li>
+                  <li>worker 生命周期管理</li>
+                  <li>运行档案与补丁归档</li>
+                  <li>apply / rollback 安全边界</li>
+                </ul>
+              </div>
+              <div class="node planner">
+                <small>Claude Planner</small>
+                <strong>规划，不实现</strong>
+                <p>读取有界仓库上下文，输出 JSON 计划、节点依赖和验收路线。</p>
+              </div>
+              <div class="node workers">
+                <small>Codex Workers</small>
+                <strong>隔离实现</strong>
+                <p>每个 worker 在临时 detached worktree 中执行，只产出 diff。</p>
+              </div>
+              <div class="node patch">
+                <small>Patch / Apply</small>
+                <strong>确认后落地</strong>
+                <p>预览、三方合并、回滚记录，避免未审阅改动进入主工作区。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="idea" class="section">
+          <div class="section-grid">
+            <div>
+              <div class="section-label">Project Idea</div>
+              <h2>把“会想”和“会改”分开。</h2>
+              <p class="lead">
+                MoA 的核心思路很简单：让不同模型只做自己最适合的那一段工作。
+              </p>
+            </div>
+            <div class="why-grid">
+              <div class="reason">
+                <span class="mini-icon">01</span>
+                <div>
+                  <h3>Claude 负责规划</h3>
+                  <p class="muted">
+                    Claude 通过 Anthropic Messages API 直连，只在 project 或 node
+                    规划阶段使用，产出结构化 JSON，而不是进入逐文件实现循环。
+                  </p>
+                </div>
+              </div>
+              <div class="reason">
+                <span class="mini-icon">02</span>
+                <div>
+                  <h3>Codex 负责实现</h3>
+                  <p class="muted">
+                    Codex worker 通过 <code>codex exec</code> 无头运行，在隔离 worktree
+                    中批量改代码，最后交回 unified diff。
+                  </p>
+                </div>
+              </div>
+              <div class="reason">
+                <span class="mini-icon">03</span>
+                <div>
+                  <h3>主控负责判断</h3>
+                  <p class="muted">
+                    Codex Desktop 作为控制台调用 MCP 工具，审阅计划、轮询任务、预览补丁并决定是否落地。
+                  </p>
+                </div>
+              </div>
+              <div class="reason">
+                <span class="mini-icon">04</span>
+                <div>
+                  <h3>补丁作为边界</h3>
+                  <p class="muted">
+                    worker 不能直接修改主工作区；所有结果先归档为 patchRef，再由
+                    <code>moa.apply</code> 显式确认。
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="uses" class="section">
+          <div class="section-grid">
+            <div>
+              <div class="section-label">Use Cases</div>
+              <h2>适合真实工程里的多节点任务。</h2>
+              <p class="lead">
+                它不是聊天机器人外壳，而是给本地代码仓库使用的受限 worker 系统。
+              </p>
+            </div>
+            <div class="use-cases">
+              <div class="case">
+                <h3>跨文件功能开发</h3>
+                <p class="muted">
+                  先由 Planner 划分 core、tests、docs 等节点，再让依赖节点看到前置补丁，只生成自身增量。
+                </p>
+              </div>
+              <div class="case">
+                <h3>存量代码增量修改</h3>
+                <p class="muted">
+                  规划前读取有界仓库上下文和指定 contextFiles，避免盲规划和整文件重写。
+                </p>
+              </div>
+              <div class="case">
+                <h3>异步长任务执行</h3>
+                <p class="muted">
+                  implement 和 run 立即返回 taskId / runId，主控通过 taskStatus 轮询，规避 MCP 工具 120 秒超时。
+                </p>
+              </div>
+              <div class="case">
+                <h3>开源协作实验平台</h3>
+                <p class="muted">
+                  每次运行都有 manifest、节点日志、diff 和 rollbackRef，方便复盘、协作、审查和失败重试。
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="flow-title">
+          <div class="section-label">How It Works</div>
+          <h2 id="flow-title">从目标到补丁，路径可追踪。</h2>
+          <div class="steps">
+            <div class="step">
+              <div class="step-number">1</div>
+              <strong>Plan</strong>
+              <p>Claude 读取目标和有界仓库上下文，输出节点、依赖、接口和验收。</p>
+            </div>
+            <div class="step">
+              <div class="step-number">2</div>
+              <strong>Assess</strong>
+              <p>本地规则判断是否需要节点级 Claude 细化，简单节点直接实现。</p>
+            </div>
+            <div class="step">
+              <div class="step-number">3</div>
+              <strong>Dispatch</strong>
+              <p>moa 按依赖层调度 worker，重叠文件串行，避免不可合并改动。</p>
+            </div>
+            <div class="step">
+              <div class="step-number">4</div>
+              <strong>Execute</strong>
+              <p>Codex 在 ASCII 临时 worktree 中实现，写出日志、心跳和补丁。</p>
+            </div>
+            <div class="step">
+              <div class="step-number">5</div>
+              <strong>Apply</strong>
+              <p>主控预览补丁，确认后三方合并；需要时精确回滚本次新增和修改。</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="features" class="section">
+          <div class="section-grid">
+            <div>
+              <div class="section-label">Features</div>
+              <h2>一个完整的本地编排工具箱。</h2>
+              <p class="lead">
+                当前工具契约覆盖健康检查、规划、实现、运行、状态轮询、应用、重试和清理。
+              </p>
+            </div>
+            <div class="matrix">
+              <div class="module">
+                <span class="module-tag">moa.health</span>
+                <h3>依赖与配置检查</h3>
+                <p class="muted">检查 Node、Git、Codex CLI 和安全配置摘要。</p>
+              </div>
+              <div class="module">
+                <span class="module-tag">moa.plan</span>
+                <h3>仓库感知规划</h3>
+                <p class="muted">用 Claude 生成 project / node 计划，暴露 token usage。</p>
+              </div>
+              <div class="module">
+                <span class="module-tag">moa.implement</span>
+                <h3>异步 worker</h3>
+                <p class="muted">立即返回 taskId，后台 Codex 实现后写入 patchRef。</p>
+              </div>
+              <div class="module">
+                <span class="module-tag">moa.run</span>
+                <h3>依赖感知批处理</h3>
+                <p class="muted">按 dependsOn 调度，依赖补丁进入后续 worktree 基线。</p>
+              </div>
+              <div class="module">
+                <span class="module-tag">moa.taskStatus</span>
+                <h3>任务与 run 轮询</h3>
+                <p class="muted">返回 elapsedMs、lastHeartbeat、pid、节点结果和失败摘要。</p>
+              </div>
+              <div class="module">
+                <span class="module-tag">moa.apply</span>
+                <h3>预览、应用、回滚</h3>
+                <p class="muted">confirm:false 只预览，confirm:true 才修改主工作区。</p>
+              </div>
+              <div class="module">
+                <span class="module-tag">moa.listRuns</span>
+                <h3>运行档案检索</h3>
+                <p class="muted">按时间倒序查看最近 run，恢复上下文更轻松。</p>
+              </div>
+              <div class="module">
+                <span class="module-tag">moa.retryNode</span>
+                <h3>失败节点重试</h3>
+                <p class="muted">从 run 归档中读取节点定义和依赖 patchRef，不重新规划。</p>
+              </div>
+              <div class="module">
+                <span class="module-tag">moa.cleanup</span>
+                <h3>孤儿资源清理</h3>
+                <p class="muted">只清理 MoA 前缀的临时目录和残留 worker。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="architecture" class="section" aria-labelledby="architecture-title">
+          <div class="section-label">Framework</div>
+          <h2 id="architecture-title">框架分层清晰，边界明确。</h2>
+          <p class="lead">
+            MoA 使用 Node.js ESM，无构建步骤，MCP stdio server 的入口是
+            <code>src/server.js</code>。内部模块围绕配置、预算、规划、worker、Git 和任务档案拆分。
+          </p>
+          <div class="architecture-panel" aria-label="模块框架图">
+            <div class="arch-col">
+              <h3>Clients</h3>
+              <div class="arch-cell">Codex Desktop</div>
+              <div class="arch-cell">MCP 主控</div>
+              <div class="arch-cell">人工审阅者</div>
+            </div>
+            <div class="arch-col">
+              <h3>MCP Server: moa</h3>
+              <div class="arch-core">
+                <div class="arch-cell">schema.js<br />JSON Schema</div>
+                <div class="arch-cell">config.js<br />配置校验</div>
+                <div class="arch-cell">planner.js<br />Claude API</div>
+                <div class="arch-cell">budget.js<br />调用预算</div>
+                <div class="arch-cell">implementer.js<br />Codex exec</div>
+                <div class="arch-cell">git.js<br />worktree / apply</div>
+                <div class="arch-cell arch-wide">tasks.js / server.js<br />异步任务、run 归档、MCP 工具注册</div>
+              </div>
+            </div>
+            <div class="arch-col">
+              <h3>Workers</h3>
+              <div class="arch-cell">os.tmpdir() worktree</div>
+              <div class="arch-cell">isolated CODEX_HOME</div>
+              <div class="arch-cell">stdin prompt</div>
+              <div class="arch-cell">unified diff</div>
+            </div>
+            <div class="arch-col">
+              <h3>Artifacts</h3>
+              <div class="arch-cell">.moa/plans</div>
+              <div class="arch-cell">.moa/tasks</div>
+              <div class="arch-cell">.moa/runs</div>
+              <div class="arch-cell">rollbackRef</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="advantages" class="section">
+          <div class="section-label">Advantages</div>
+          <h2>为什么这个项目值得开源共建。</h2>
+          <div class="advantage-band">
+            <div class="advantage">
+              <strong>成本可控</strong>
+              <p class="muted">
+                Claude 只做稀疏规划，节点级介入受预算约束；实现循环不逐文件调用 Claude。
+              </p>
+            </div>
+            <div class="advantage">
+              <strong>主工作区安全</strong>
+              <p class="muted">
+                worker 只改临时 worktree，产物是补丁；apply 必须显式确认，并可精确回滚。
+              </p>
+            </div>
+            <div class="advantage">
+              <strong>适合真实长任务</strong>
+              <p class="muted">
+                异步 taskStatus、heartbeat、超时终止和 cleanup 让长时间 worker 可观察、可恢复。
+              </p>
+            </div>
+            <div class="advantage">
+              <strong>可审计可复盘</strong>
+              <p class="muted">
+                run 归档保存 plan、manifest、节点 diff、日志和状态，方便开源协作讨论。
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="contribute" class="section">
+          <div class="contribute">
+            <div>
+              <div class="section-label">Contribute</div>
+              <h2>开放设计，欢迎一起把它打磨成通用编排层。</h2>
+              <p class="lead">
+                如果你关心本地 agent 工作流、MCP 工具、成本控制、隔离执行或补丁审阅式开发，
+                MoA 有很多值得一起推进的方向。
+              </p>
+            </div>
+            <div class="contribute-list">
+              <div class="contribute-item">
+                <h3>改进 Planner</h3>
+                <p class="muted">更好的仓库上下文选择、JSON 稳健解析、节点复杂度评估。</p>
+              </div>
+              <div class="contribute-item">
+                <h3>增强 Worker</h3>
+                <p class="muted">更细的生命周期状态、跨平台隔离、失败自动诊断。</p>
+              </div>
+              <div class="contribute-item">
+                <h3>完善协议</h3>
+                <p class="muted">更好的 run 恢复、可视化 manifest、主控侧最佳实践。</p>
+              </div>
+              <div class="contribute-item">
+                <h3>扩展生态</h3>
+                <p class="muted">接入更多 MCP 客户端、测试模板、示例项目和文档。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>MoA Orchestrator - Local MCP server for planned, isolated agent work.</span>
+        <span>Open source by design. Review before apply.</span>
+      </footer>
+    </div>
+  </body>
+</html>

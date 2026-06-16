@@ -1,0 +1,29 @@
+{
+  "name": "moa-orchestrator",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local MCP server for cost-controlled Claude planning and isolated Codex implementation workers.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wccjitou-lgtm/moa-orchestrator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wccjitou-lgtm/moa-orchestrator/issues"
+  },
+  "homepage": "https://github.com/wccjitou-lgtm/moa-orchestrator#readme",
+  "scripts": {
+    "test": "node --test",
+    "test:m0": "node --test test/config.test.js test/schema.test.js",
+    "test:m1": "node --test test/planner.test.js test/budget.test.js",
+    "test:m2": "node --test test/implementer.test.js",
+    "test:m3": "node --test test/apply.test.js",
+    "test:m4": "node --test test/run.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.21.1"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "claude": {
+    "apiKeyEnv": "ANTHROPIC_API_KEY",
+    "baseUrl": "https://api.anthropic.com",
+    "model": "claude-opus-4-8",
+    "maxTokens": 16384
+  },
+  "moa": {
+    "runsDir": ".moa/runs",
+    "tasksDir": ".moa/tasks"
+  },
+  "limits": {
+    "maxClaudeCallsPerRun": 2,
+    "maxClaudeTokensPerRun": 200000,
+    "maxParallelWorkers": 2,
+    "plannerTimeoutMs": 600000,
+    "workerTimeoutMs": 600000,
+    "maxInlineDiffBytes": 200000,
+    "maxPlanContextBytes": 60000
+  }
+}
